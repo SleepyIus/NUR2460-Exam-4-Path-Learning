@@ -6,10 +6,10 @@
     guide.id = 'reading-bar';
     guide.className = 'reading-bar';
     guide.hidden = true;
-    guide.innerHTML = ['left','right'].map(side=>`<div class="reading-bar-handle reading-bar-handle-${side}" role="slider" tabindex="0" aria-label="Reading bar position, ${side} handle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="reading-bar-help" title="Drag to move the reading bar"><span aria-hidden="true">⠿</span></div>`).join('')+'<span id="reading-bar-help" class="sr-only">Drag either end up or down to follow the text. Use the arrow keys to move one line. Toggle Reading bar again or press Escape to turn off.</span>';
+    guide.innerHTML = ['left','right'].map(side=>`<div class="reading-bar-handle reading-bar-handle-${side}" role="slider" tabindex="0" aria-label="Reading bar position, ${side} handle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="reading-bar-help" title="Drag to move the reading bar"><span aria-hidden="true">⠿</span></div>`).join('')+'<span id="reading-bar-help" class="sr-only">Click the bar or drag either end. Up and Down move to the next or previous text line. Toggle Reading bar again or press Escape to turn off.</span>';
     document.body.append(guide);
     const handles = [...guide.querySelectorAll('.reading-bar-handle')];
-    let card = null, enabled = false, center = null, frame = 0, drag = null;
+    let card = null, enabled = false, center = null, frame = 0, drag = null, snapped = null;
     let bounds = {min:0,max:0,line:36};
     const observer = new ResizeObserver(schedule);
     const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
@@ -19,6 +19,7 @@
       enabled = false;
       document.body.classList.remove('reading-bar-open');
       center = null;
+      snapped = null;
       stopDrag();
       guide.hidden = true;
       toggle.setAttribute('aria-pressed','false');
@@ -34,6 +35,50 @@
     function schedule() {
       if(!frame)frame = requestAnimationFrame(layout);
     }
+    // Measure rendered text, including wraps and inline emphasis, without changing
+    // the DOM or the user's selection. Range rectangles use actual font metrics.
+    function textLines() {
+      const fragments = [], range = document.createRange();
+      const walker = document.createTreeWalker(card,NodeFilter.SHOW_TEXT);
+      const ignored = '.sr-only,[hidden],[aria-hidden="true"],.card-bottom,.check-actions,.check-format,.case-tag,.choice-letter,button,input,select,textarea,script,style';
+      let node;
+      while((node=walker.nextNode())){
+        const parent=node.parentElement;
+        if(!node.textContent.trim() || parent.closest(ignored))continue;
+        const style=getComputedStyle(parent);
+        if(style.visibility==='hidden' || style.visibility==='collapse')continue;
+        const closed=parent.closest('details:not([open])');
+        if(closed && !closed.querySelector('summary')?.contains(node))continue;
+        range.selectNodeContents(node);
+        [...range.getClientRects()].forEach((rect,fragment)=>{
+          if(rect.width<.5 || rect.height<1)return;
+          fragments.push({top:rect.top,bottom:rect.bottom,height:rect.height,node,fragment,
+            lineHeight:parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.5});
+        });
+      }
+      const lines=[];
+      fragments.sort((a,b)=>a.top-b.top);
+      for(const part of fragments){
+        const previous=lines[lines.length-1], middle=(part.top+part.bottom)/2;
+        if(previous && Math.abs(middle-previous.center)<=Math.min(part.height,previous.bottom-previous.top)*.55){
+          previous.top=Math.min(previous.top,part.top);
+          previous.bottom=Math.max(previous.bottom,part.bottom);
+          previous.center=(previous.top+previous.bottom)/2;
+          previous.height=Math.max(previous.height,part.lineHeight,previous.bottom-previous.top+4);
+          previous.parts.push(part);
+        }else lines.push({top:part.top,bottom:part.bottom,center:middle,
+          height:Math.max(part.lineHeight,part.height+4),parts:[part]});
+      }
+      for(const line of lines)line.height=clamp(line.height,24,80);
+      return lines;
+    }
+    function snappedIndex(lines) {
+      return snapped?lines.findIndex(line=>line.parts.some(part=>part.node===snapped.node && part.fragment===snapped.fragment)):-1;
+    }
+    function follow(line) {
+      snapped=line.parts[0];
+      center=line.center;
+    }
     function layout() {
       frame = 0;
       const available = Boolean(card?.isConnected && wide.matches);
@@ -43,7 +88,16 @@
       const rect = card.getBoundingClientRect();
       const text = card.querySelector('.idea-body, .choice, .answer-help, p') || card;
       const textStyle = getComputedStyle(text);
-      const line = clamp(parseFloat(textStyle.lineHeight) || parseFloat(textStyle.fontSize)*1.6,28,60);
+      let line = clamp(parseFloat(textStyle.lineHeight) || parseFloat(textStyle.fontSize)*1.6,28,60);
+      const lines=(snapped || center===null)?textLines():[];
+      let index=snappedIndex(lines);
+      if(center===null && lines.length){
+        index=lines.findIndex(row=>row.parts.some(part=>text.contains(part.node)));
+        if(index<0)index=0;
+        follow(lines[index]);
+      }
+      if(index>=0){center=lines[index].center;line=lines[index].height;}
+      else snapped=null;
       const viewport = window.visualViewport;
       const top = viewport?.offsetTop || 0, bottom = top + (viewport?.height || innerHeight);
       // Keep the entire line and both 44px controls inside the visible card.
@@ -57,7 +111,7 @@
       const value = String(Math.round((center-bounds.min)/Math.max(1,bounds.max-bounds.min)*100));
       for(const handle of handles){
         handle.setAttribute('aria-valuenow',value);
-        handle.setAttribute('aria-valuetext',`${value}% down the visible text`);
+        handle.setAttribute('aria-valuetext',index>=0?`Line ${index+1} of ${lines.length}`:`${value}% down the visible text`);
       }
       guide.hidden = false;
     }
@@ -76,6 +130,7 @@
       if(event.button !== 0 || drag)return;
       event.preventDefault();
       handle.focus({preventScroll:true});
+      snapped = null;
       drag = {id:event.pointerId,handle,offset:event.clientY-center};
       handle.setPointerCapture(event.pointerId);
       guide.classList.add('is-dragging');
@@ -89,15 +144,39 @@
       if(drag?.id === e.pointerId && drag.handle === handle)stopDrag();
     });
     handle.addEventListener('keydown',event => {
-      const moves = {ArrowDown:bounds.line,ArrowRight:bounds.line,ArrowUp:-bounds.line,ArrowLeft:-bounds.line,PageDown:bounds.line*5,PageUp:-bounds.line*5};
+      const moves = {ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1,PageDown:5,PageUp:-5};
       if(event.key==='Escape'){event.preventDefault();turnOff(true);return;}
-      if(event.key==='Home')center=bounds.min;
-      else if(event.key==='End')center=bounds.max;
-      else if(event.key in moves)center+=moves[event.key];
-      else return;
-      event.preventDefault();layout();
+      if(!['Home','End'].includes(event.key) && !(event.key in moves))return;
+      event.preventDefault();
+      const lines=textLines();
+      if(!lines.length)return;
+      let index=snappedIndex(lines);
+      if(index<0)index=lines.reduce((best,line,i)=>Math.abs(line.center-center)<Math.abs(lines[best].center-center)?i:best,0);
+      index=event.key==='Home'?0:event.key==='End'?lines.length-1:clamp(index+moves[event.key],0,lines.length-1);
+      const target=lines[index];
+      follow(target);
+      const viewport=window.visualViewport, top=viewport?.offsetTop||0;
+      const half=Math.max(22,target.height/2), min=top+half+8, max=top+(viewport?.height||innerHeight)-half-8;
+      const delta=target.center-clamp(target.center,min,max);
+      if(delta)window.scrollTo(window.scrollX,window.scrollY+delta);
+      // Keep the target attached to its text while iPad viewport scrolling settles.
+      layout();schedule();
     });
     }
+    // The translucent band passes input through. A plain click focuses a handle,
+    // while selections, saved marks, and question controls keep their own actions.
+    document.addEventListener('click',event=>{
+      if(!enabled || guide.hidden || !card?.contains(event.target) || event.defaultPrevented)return;
+      if(event.target.closest('a,button,input,select,textarea,label,summary,[contenteditable],.user-highlight'))return;
+      if(window.getSelection()?.toString())return;
+      const rect=guide.getBoundingClientRect();
+      if(event.clientX>=rect.left && event.clientX<=rect.right && event.clientY>=rect.top && event.clientY<=rect.bottom)
+        handles[0].focus({preventScroll:true});
+    });
+    // Manual page scrolling keeps the ruler in place; keyboard scrolling follows
+    // its measured text anchor until the user scrolls or drags again.
+    document.addEventListener('wheel',()=>{snapped=null;},{passive:true});
+    document.addEventListener('touchstart',()=>{snapped=null;},{passive:true});
     // Narrowing the window ends the opt-in; widening it does not reopen the bar.
     wide.addEventListener('change',()=>{if(!wide.matches)turnOff();schedule();});
     window.addEventListener('resize',schedule,{passive:true});
@@ -106,7 +185,7 @@
     window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
     function mount(root,{reset=false}={}) {
       if(card!==root){observer.disconnect();stopDrag();card=root;if(card)observer.observe(card);}
-      if(reset){stopDrag();center=null;}
+      if(reset){stopDrag();center=null;snapped=null;}
       layout();
     }
     return {mount};

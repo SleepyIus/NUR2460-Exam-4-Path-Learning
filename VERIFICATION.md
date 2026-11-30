@@ -158,3 +158,12 @@ PDF word-spacing repair:
 - Navigation resets the enabled reading guide to the first body-text line of each lesson part or check. The reset runs after the page returns to the top, so a previous scrolled position does not carry over. Both handle values update together.
 - The on/off choice is preserved between parts. Repainting the current answer does not request a navigation reset.
 - Browser-verified Next, Back, Start checks, next/previous question navigation after grading and scrolling, and remaining off when disabled. No console errors. Course content, answer keys, saved highlights, and progress code are unchanged.
+
+## Reading guide follows rendered lines
+
+- Up/Down now snaps to measured text rectangles instead of an estimated body-text line height. Inline emphasis is grouped into the same row; wrapped text, paragraph gaps, and different font sizes retain their own positions. Page Up/Down moves five rows, Home/End reaches the first/last row, and keyboard movement scrolls a target into view when necessary. Closed details and controls are excluded from the line list.
+- Clicking the band over plain text focuses its keyboard controls. Text selection, saved marks, links, answer inputs, and disclosure controls keep their existing actions. Both handles still allow free dragging, with arrow movement resuming from the nearest text line.
+- Browser checks passed for wrapped teaching text and inline bold text at 1376×1032 and 1024×768. A temporary 24-row fixture with three font sizes, three line heights, and varying paragraph gaps passed 50 alignment assertions, including forward/reverse movement and page jumps; maximum center error was under 0.03 CSS pixels. Home/End, scrolling beyond the viewport, and closed/open details were checked separately. The fixture was removed after testing.
+- Verified click-to-focus, both-end pointer dragging, selection and saved highlighting through the band, matching/radio answer controls, Next/Back resets, light/dark appearance, default-off behavior on reload, and hidden controls at phone width. No browser console errors.
+- iPad Add to Home Screen is a supported usage target for future checks. The implementation remeasures after viewport changes and uses the visual viewport while scrolling. These checks used browser viewport and pointer input; a physical iPad Home Screen app and hardware keyboard were not available for verification.
+- Course text, scoring, progress storage, and saved-marking implementation are unchanged.
