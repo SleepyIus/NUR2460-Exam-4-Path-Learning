@@ -177,3 +177,13 @@ PDF word-spacing repair:
 - A live check with another copy of the site open exposed incoming progress updates that repainted the page and stole handle focus. The guide now restores handle focus through those repaints, and rendering incoming saved progress no longer writes it back to other tabs. This prevents a cycle of updates between tabs at different lesson positions.
 - Reproduced the shared-progress case with an older release open alongside the update. Repeated Left/Right navigation, disabled Next, Up/Down after synchronization, grading, saved answers, and navigation after grading passed. Incoming events settled instead of continuing to repeat; no console errors.
 - Course content, grading rules, saved-progress format, and highlights are unchanged.
+
+
+## Reading bar and terms letter shortcuts — November 29, 2026
+
+- R toggles the existing large-screen reading bar and focuses its left handle when enabled; switching it off returns focus to the toggle. E expands the current teaching slide’s terms without collapsing an already-open section or moving focus. Accessible shortcut hints are attached to the controls.
+- Browser-tested E on the first slide of all eight full subject paths, both with and without the reading bar. The high-yield opening slide has no terms disclosure, so E safely does nothing there.
+- Verified R → E → Down → Right → Left with focus retained on the bar and reset on navigation; disabled Next still blocks unanswered checks. Existing arrow shortcuts remain scoped to the focused bar.
+- Verified typing in input, textarea, editable content, and select controls; the actual matching-answer control; open Sources dialog; selected text; and home-screen no-ops. Synthetic events checked modifier, repeated-key, and composition guards.
+- Tested 1376 × 1032 and 1024 × 768 large layouts, plus 430 × 932 phone layout. R stays unavailable on phones; E still expands existing terms. No browser console errors. These are browser keyboard/viewport checks, not physical iPad Home Screen tests.
+- Script syntax checks passed. Lesson content, answer keys, scoring, storage format, and annotations are unchanged.

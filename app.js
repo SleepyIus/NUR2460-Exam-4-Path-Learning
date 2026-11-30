@@ -103,7 +103,7 @@
     if(index===l.steps.length+5){showRecap(l);return;}
     if(index>=l.steps.length){showQuestion(l,l.checks[index-l.steps.length],false);return;}
     const s=l.steps[index];
-    main.innerHTML=`<div class="lesson-shell">${lessonHeader(l,'Step',index+1,l.steps.length)}<article class="study-card" aria-labelledby="idea-title">${s.kind==='case'?'<div class="case-tag">Apply the idea</div>':''}<h2 id="idea-title">${esc(presentation.title(s))}</h2>${presentation.body(l,s)}${s.sequence?`<ol class="teaching-sequence">${s.sequence.map(x=>`<li>${presentation.text(l,x)}</li>`).join('')}</ol>`:''}${s.details?presentation.definitions(l,s.details,"teaching-details definition-list"):''}${s.terms?`<details class="terms"><summary>Explain the terms</summary>${presentation.definitions(l,s.terms)}</details>`:''}${s.note?`<aside class="source-note"><h3>${esc(s.note.title)}</h3><p>${presentation.text(l,s.note.body)}</p></aside>`:''}${s.more?`<div class="explain-wrap"><button class="explain-button" aria-expanded="false" aria-controls="explanation" id="explain-more" type="button">Explain more <span aria-hidden="true">+</span></button><div id="explanation" class="explanation" hidden><h3>${esc(s.more.title)}</h3><p>${presentation.text(l,s.more.body)}</p><p class="muted">From the matching full path · page ${s.more.page}</p></div></div>`:''}${s.related?`<p class="related"><a href="${lessonHref(s.related.lesson,s.related.step)}">${esc(s.related.label)}</a></p>`:''}${sourceFooter()}</article><nav class="lesson-nav" aria-label="Lesson navigation"><button class="secondary" id="back-step" type="button">Back</button><button class="primary" id="next-step" type="button">${index===l.steps.length-1?'Start checks':'Next'}</button></nav>${outline(l)}</div>`;
+    main.innerHTML=`<div class="lesson-shell">${lessonHeader(l,'Step',index+1,l.steps.length)}<article class="study-card" aria-labelledby="idea-title">${s.kind==='case'?'<div class="case-tag">Apply the idea</div>':''}<h2 id="idea-title">${esc(presentation.title(s))}</h2>${presentation.body(l,s)}${s.sequence?`<ol class="teaching-sequence">${s.sequence.map(x=>`<li>${presentation.text(l,x)}</li>`).join('')}</ol>`:''}${s.details?presentation.definitions(l,s.details,"teaching-details definition-list"):''}${s.terms?`<details class="terms"><summary aria-keyshortcuts="e" title="Expand terms (E)">Explain the terms</summary>${presentation.definitions(l,s.terms)}</details>`:''}${s.note?`<aside class="source-note"><h3>${esc(s.note.title)}</h3><p>${presentation.text(l,s.note.body)}</p></aside>`:''}${s.more?`<div class="explain-wrap"><button class="explain-button" aria-expanded="false" aria-controls="explanation" id="explain-more" type="button">Explain more <span aria-hidden="true">+</span></button><div id="explanation" class="explanation" hidden><h3>${esc(s.more.title)}</h3><p>${presentation.text(l,s.more.body)}</p><p class="muted">From the matching full path · page ${s.more.page}</p></div></div>`:''}${s.related?`<p class="related"><a href="${lessonHref(s.related.lesson,s.related.step)}">${esc(s.related.label)}</a></p>`:''}${sourceFooter()}</article><nav class="lesson-nav" aria-label="Lesson navigation"><button class="secondary" id="back-step" type="button">Back</button><button class="primary" id="next-step" type="button">${index===l.steps.length-1?'Start checks':'Next'}</button></nav>${outline(l)}</div>`;
     document.querySelector('#back-step').onclick=()=>go(index?lessonHref(l.id,index-1):pathHref(pathMap.get(l.path)));
     document.querySelector('#next-step').onclick=()=>{state.read[s.id]=true;reconcile();save();go(lessonHref(l.id,index+1));};
     const explain=document.querySelector('#explain-more');
@@ -282,6 +282,30 @@
   document.querySelector('.skip').onclick=event=>{event.preventDefault();main.focus();};
   document.querySelector('#close-sources').onclick=()=>dialog.close();
   dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return;
+    const key=event.key.toLowerCase();
+    if(key!=='r' && key!=='e')return;
+    const target=event.target instanceof Element?event.target:document.activeElement;
+    if(target?.closest('input,select,textarea,[contenteditable],[role="textbox"],[role="combobox"],[role="listbox"],[role="menu"],[role="toolbar"],dialog'))return;
+    if(document.querySelector('dialog[open]') || window.getSelection()?.toString())return;
+    if(!main.querySelector('.lesson-shell'))return;
+    if(key==='r'){
+      const toggle=document.querySelector('#reading-bar-toggle');
+      if(toggle.hidden || !toggle.getClientRects().length)return;
+      event.preventDefault();
+      const wasEnabled=toggle.getAttribute('aria-pressed')==='true';
+      toggle.click();
+      if(wasEnabled)toggle.focus({preventScroll:true});
+    }else{
+      const terms=main.querySelector('.study-card details.terms');
+      if(!terms || !terms.getClientRects().length)return;
+      event.preventDefault();
+      // Expand without moving focus away from the reading bar or collapsing
+      // terms that are already open.
+      terms.open=true;
+    }
+  });
   window.addEventListener('hashchange',render);
   window.addEventListener('storage',event=>{
     if(event.key===STORAGE_KEY){

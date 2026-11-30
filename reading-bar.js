@@ -24,7 +24,7 @@
       stopDrag();
       guide.hidden = true;
       toggle.setAttribute('aria-pressed','false');
-      toggle.title = 'Show a draggable guide across one line of text';
+      toggle.title = 'Show a draggable guide across one line of text (R)';
       if(returnFocus && !toggle.hidden)toggle.focus({preventScroll:true});
     }
     function stopDrag() {
@@ -122,7 +122,7 @@
       enabled = true;
       document.body.classList.add('reading-bar-open');
       toggle.setAttribute('aria-pressed','true');
-      toggle.title = 'Turn off reading bar';
+      toggle.title = 'Turn off reading bar (R)';
       layout();
       handles[0].focus({preventScroll:true});
     });
