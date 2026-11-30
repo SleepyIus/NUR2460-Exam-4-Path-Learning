@@ -6,10 +6,10 @@
     guide.id = 'reading-bar';
     guide.className = 'reading-bar';
     guide.hidden = true;
-    guide.innerHTML = ['left','right'].map(side=>`<div class="reading-bar-handle reading-bar-handle-${side}" role="slider" tabindex="0" aria-label="Reading bar position, ${side} handle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="reading-bar-help" title="Drag to move the reading bar"><span aria-hidden="true">⠿</span></div>`).join('')+'<span id="reading-bar-help" class="sr-only">Click the bar or drag either end. Up and Down move to the next or previous text line. Toggle Reading bar again or press Escape to turn off.</span>';
+    guide.innerHTML = ['left','right'].map(side=>`<div class="reading-bar-handle reading-bar-handle-${side}" role="slider" tabindex="0" aria-label="Reading bar position, ${side} handle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="reading-bar-help" title="Drag to move the reading bar"><span aria-hidden="true">⠿</span></div>`).join('')+'<span id="reading-bar-help" class="sr-only">Click the bar or drag either end. Up and Down move to the next or previous text line. Right activates Next; Left activates Back. Toggle Reading bar again or press Escape to turn off.</span>';
     document.body.append(guide);
     const handles = [...guide.querySelectorAll('.reading-bar-handle')];
-    let card = null, enabled = false, center = null, frame = 0, drag = null, snapped = null;
+    let card = null, enabled = false, center = null, frame = 0, drag = null, snapped = null, navigationHandle = null;
     let bounds = {min:0,max:0,line:36};
     const observer = new ResizeObserver(schedule);
     const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
@@ -20,6 +20,7 @@
       document.body.classList.remove('reading-bar-open');
       center = null;
       snapped = null;
+      navigationHandle = null;
       stopDrag();
       guide.hidden = true;
       toggle.setAttribute('aria-pressed','false');
@@ -144,7 +145,19 @@
       if(drag?.id === e.pointerId && drag.handle === handle)stopDrag();
     });
     handle.addEventListener('keydown',event => {
-      const moves = {ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1,PageDown:5,PageUp:-5};
+      if(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return;
+      if(event.key==='ArrowLeft' || event.key==='ArrowRight'){
+        event.preventDefault();
+        // Reuse the actual controls so grading gates and end-of-lesson actions
+        // are identical to clicking Back or Next. Holding a key never skips parts.
+        if(event.repeat || navigationHandle || !enabled || guide.hidden)return;
+        const button=document.querySelector(event.key==='ArrowRight'?'#next-step':'#back-step, .lesson-nav a.secondary');
+        if(!button || button.disabled || button.hidden || button.getAttribute('aria-disabled')==='true' || !button.getClientRects().length)return;
+        navigationHandle=handle;
+        button.click();
+        return;
+      }
+      const moves = {ArrowDown:1,ArrowUp:-1,PageDown:5,PageUp:-5};
       if(event.key==='Escape'){event.preventDefault();turnOff(true);return;}
       if(!['Home','End'].includes(event.key) && !(event.key in moves))return;
       event.preventDefault();
@@ -184,9 +197,13 @@
     window.visualViewport?.addEventListener('resize',schedule,{passive:true});
     window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
     function mount(root,{reset=false}={}) {
+      const returnFocus=reset?navigationHandle:null;
       if(card!==root){observer.disconnect();stopDrag();card=root;if(card)observer.observe(card);}
-      if(reset){stopDrag();center=null;snapped=null;}
+      if(reset){stopDrag();center=null;snapped=null;navigationHandle=null;}
       layout();
+      // render() focuses the new content; keep keyboard reading available only
+      // when navigation was initiated from one of this guide's handles.
+      if(returnFocus && enabled && !guide.hidden)returnFocus.focus({preventScroll:true});
     }
     return {mount};
   }

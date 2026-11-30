@@ -167,3 +167,11 @@ PDF word-spacing repair:
 - Verified click-to-focus, both-end pointer dragging, selection and saved highlighting through the band, matching/radio answer controls, Next/Back resets, light/dark appearance, default-off behavior on reload, and hidden controls at phone width. No browser console errors.
 - iPad Add to Home Screen is a supported usage target for future checks. The implementation remeasures after viewport changes and uses the visual viewport while scrolling. These checks used browser viewport and pointer input; a physical iPad Home Screen app and hardware keyboard were not available for verification.
 - Course text, scoring, progress storage, and saved-marking implementation are unchanged.
+
+## Reading bar Left/Right navigation
+
+- With the reading bar focused, Right Arrow activates the existing Next control, including Start checks and Finish lesson; Left Arrow activates Back, including the recap's Back link. Disabled or absent controls do nothing. Up/Down continues to follow text lines.
+- Keyboard navigation preserves focus on the same handle after rendering the next part, while the bar resets to the first body-text line. Repeated keydown events are ignored for Left/Right to prevent holding a key from skipping several parts. Modified shortcuts are left to the browser. Other focused controls keep their normal arrow-key behavior.
+- Tested with the reading bar enabled at 1376×1032 and 1024×768 in light/dark layouts: both handles, focus from a band click, sequential Next/Back, Start checks, blocked Next on unanswered checks, navigation after grading, Finish lesson, recap Back, and exit to the path from the first part. Verified Up/Down immediately after navigation, focus retention, and first-line resets.
+- Checked repeated/modified keydown events and arrow input inside a matching dropdown without navigating away. No browser console errors. These are browser tests, not physical iPad Home Screen/hardware-keyboard tests.
+- Changes are limited to the reading-bar controller, its cache version, and documentation; course content, grading, progress storage, and highlights are unchanged.
