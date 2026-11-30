@@ -16,6 +16,7 @@
   const questionMap = new Map(data.lessons.flatMap(l => l.checks.map(q => [q.id, {lesson:l, question:q}])));
   const subjectMap = new Map(data.subjects.map(s => [s.id, s]));
   let storageOK = true;
+  let applyingStoredProgress = false;
   let state = core.fresh();
   let current = null;
   let sourceContext = null;
@@ -35,6 +36,9 @@
     storageFailure('Saved progress could not be loaded. You can study now, but this session may not survive a refresh. Allow site storage in your browser to keep your place.');
   }
   function save() {
+    // Rendering an incoming update must not echo this tab's position back to
+    // other open tabs and trigger a cycle of renders and lost keyboard focus.
+    if(applyingStoredProgress)return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       storageOK = true;
@@ -280,7 +284,13 @@
   dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
   window.addEventListener('hashchange',render);
   window.addEventListener('storage',event=>{
-    if(event.key===STORAGE_KEY){try{state=core.normalize(JSON.parse(event.newValue),data);render();}catch(error){/* Keep this tab's valid state if another writer is malformed. */}}
+    if(event.key===STORAGE_KEY){
+      try{
+        const incoming=core.normalize(JSON.parse(event.newValue),data);
+        applyingStoredProgress=true;state=incoming;render();
+      }catch(error){/* Keep this tab's valid state if another writer is malformed. */}
+      finally{applyingStoredProgress=false;}
+    }
   });
   const highlighter=window.StudyHighlights.create({getState:()=>state,onChange:highlights=>{state.highlights=highlights;save();return storageOK;}});
   const readingBar=window.StudyReadingBar.create(document.querySelector('#reading-bar-toggle'));

@@ -197,6 +197,9 @@
     window.visualViewport?.addEventListener('resize',schedule,{passive:true});
     window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
     function mount(root,{reset=false}={}) {
+      // A saved-progress update can repaint the same page while the guide has
+      // focus. Keep that focus through render() just as with arrow navigation.
+      if(card!==root && enabled && handles.includes(document.activeElement))navigationHandle=document.activeElement;
       const returnFocus=reset?navigationHandle:null;
       if(card!==root){observer.disconnect();stopDrag();card=root;if(card)observer.observe(card);}
       if(reset){stopDrag();center=null;snapped=null;navigationHandle=null;}
