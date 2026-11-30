@@ -187,3 +187,11 @@ PDF word-spacing repair:
 - Verified typing in input, textarea, editable content, and select controls; the actual matching-answer control; open Sources dialog; selected text; and home-screen no-ops. Synthetic events checked modifier, repeated-key, and composition guards.
 - Tested 1376 × 1032 and 1024 × 768 large layouts, plus 430 × 932 phone layout. R stays unavailable on phones; E still expands existing terms. No browser console errors. These are browser keyboard/viewport checks, not physical iPad Home Screen tests.
 - Script syntax checks passed. Lesson content, answer keys, scoring, storage format, and annotations are unchanged.
+
+
+## E shortcut for high-yield explanations — November 29, 2026
+
+- Extended E to the high-yield course’s Explain more control as well as full-path terms. It opens a collapsed explanation using the existing button behavior, preserves keyboard focus, and leaves an already-open section expanded. The button retains its normal click-to-collapse behavior and now exposes an accessible E shortcut hint.
+- Browser-tested all 33 high-yield explanation sections, including the reported HY-L01 first slide. Confirmed visible explanation content, expanded state, repeated E behavior, and E while the explanation button itself is focused. Full-path terms still expand.
+- On the reported slide, verified E with the bar off and R → E with the bar on, Down movement, Next/Back, and E after returning. Focus stays on the bar for arrow navigation. Open Sources dialogs still block the shortcut.
+- Checked 1376 × 1032 and 430 × 932 browser viewports; no console errors. These are browser tests, not physical iPad Home Screen tests. Script syntax passed; content, scoring, saved progress, and reading-bar behavior are unchanged.

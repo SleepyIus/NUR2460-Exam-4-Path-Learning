@@ -103,7 +103,7 @@
     if(index===l.steps.length+5){showRecap(l);return;}
     if(index>=l.steps.length){showQuestion(l,l.checks[index-l.steps.length],false);return;}
     const s=l.steps[index];
-    main.innerHTML=`<div class="lesson-shell">${lessonHeader(l,'Step',index+1,l.steps.length)}<article class="study-card" aria-labelledby="idea-title">${s.kind==='case'?'<div class="case-tag">Apply the idea</div>':''}<h2 id="idea-title">${esc(presentation.title(s))}</h2>${presentation.body(l,s)}${s.sequence?`<ol class="teaching-sequence">${s.sequence.map(x=>`<li>${presentation.text(l,x)}</li>`).join('')}</ol>`:''}${s.details?presentation.definitions(l,s.details,"teaching-details definition-list"):''}${s.terms?`<details class="terms"><summary aria-keyshortcuts="e" title="Expand terms (E)">Explain the terms</summary>${presentation.definitions(l,s.terms)}</details>`:''}${s.note?`<aside class="source-note"><h3>${esc(s.note.title)}</h3><p>${presentation.text(l,s.note.body)}</p></aside>`:''}${s.more?`<div class="explain-wrap"><button class="explain-button" aria-expanded="false" aria-controls="explanation" id="explain-more" type="button">Explain more <span aria-hidden="true">+</span></button><div id="explanation" class="explanation" hidden><h3>${esc(s.more.title)}</h3><p>${presentation.text(l,s.more.body)}</p><p class="muted">From the matching full path · page ${s.more.page}</p></div></div>`:''}${s.related?`<p class="related"><a href="${lessonHref(s.related.lesson,s.related.step)}">${esc(s.related.label)}</a></p>`:''}${sourceFooter()}</article><nav class="lesson-nav" aria-label="Lesson navigation"><button class="secondary" id="back-step" type="button">Back</button><button class="primary" id="next-step" type="button">${index===l.steps.length-1?'Start checks':'Next'}</button></nav>${outline(l)}</div>`;
+    main.innerHTML=`<div class="lesson-shell">${lessonHeader(l,'Step',index+1,l.steps.length)}<article class="study-card" aria-labelledby="idea-title">${s.kind==='case'?'<div class="case-tag">Apply the idea</div>':''}<h2 id="idea-title">${esc(presentation.title(s))}</h2>${presentation.body(l,s)}${s.sequence?`<ol class="teaching-sequence">${s.sequence.map(x=>`<li>${presentation.text(l,x)}</li>`).join('')}</ol>`:''}${s.details?presentation.definitions(l,s.details,"teaching-details definition-list"):''}${s.terms?`<details class="terms"><summary aria-keyshortcuts="e" title="Expand terms (E)">Explain the terms</summary>${presentation.definitions(l,s.terms)}</details>`:''}${s.note?`<aside class="source-note"><h3>${esc(s.note.title)}</h3><p>${presentation.text(l,s.note.body)}</p></aside>`:''}${s.more?`<div class="explain-wrap"><button class="explain-button" aria-expanded="false" aria-controls="explanation" aria-keyshortcuts="e" title="Expand explanation (E)" id="explain-more" type="button">Explain more <span aria-hidden="true">+</span></button><div id="explanation" class="explanation" hidden><h3>${esc(s.more.title)}</h3><p>${presentation.text(l,s.more.body)}</p><p class="muted">From the matching full path · page ${s.more.page}</p></div></div>`:''}${s.related?`<p class="related"><a href="${lessonHref(s.related.lesson,s.related.step)}">${esc(s.related.label)}</a></p>`:''}${sourceFooter()}</article><nav class="lesson-nav" aria-label="Lesson navigation"><button class="secondary" id="back-step" type="button">Back</button><button class="primary" id="next-step" type="button">${index===l.steps.length-1?'Start checks':'Next'}</button></nav>${outline(l)}</div>`;
     document.querySelector('#back-step').onclick=()=>go(index?lessonHref(l.id,index-1):pathHref(pathMap.get(l.path)));
     document.querySelector('#next-step').onclick=()=>{state.read[s.id]=true;reconcile();save();go(lessonHref(l.id,index+1));};
     const explain=document.querySelector('#explain-more');
@@ -299,11 +299,15 @@
       if(wasEnabled)toggle.focus({preventScroll:true});
     }else{
       const terms=main.querySelector('.study-card details.terms');
-      if(!terms || !terms.getClientRects().length)return;
+      const explain=main.querySelector('.study-card #explain-more');
+      const hasTerms=terms && terms.getClientRects().length;
+      const hasExplanation=explain && explain.getClientRects().length;
+      if(!hasTerms && !hasExplanation)return;
       event.preventDefault();
       // Expand without moving focus away from the reading bar or collapsing
-      // terms that are already open.
-      terms.open=true;
+      // sections that are already open. High-yield slides use Explain more.
+      if(hasTerms)terms.open=true;
+      if(hasExplanation && explain.getAttribute('aria-expanded')!=='true')explain.click();
     }
   });
   window.addEventListener('hashchange',render);
